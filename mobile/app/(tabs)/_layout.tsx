@@ -22,7 +22,7 @@ export default function TabLayout() {
         options={{
           title: "History",
           tabBarIcon: ({ color }) => (
-            <MaterialIcons name="history" size={28} color={color} />
+            <MaterialIcons name="history" size={28} color={color as string} />
           ),
         }}
       />
@@ -34,7 +34,7 @@ export default function TabLayout() {
             <MaterialCommunityIcons
               name="barcode-scan"
               size={28}
-              color={color}
+              color={color as string}
             />
           ),
         }}
@@ -44,7 +44,7 @@ export default function TabLayout() {
         options={{
           title: "More",
           tabBarIcon: ({ color }) => (
-            <MaterialIcons name="grid-view" size={28} color={color} />
+            <MaterialIcons name="grid-view" size={28} color={color as string} />
           ),
         }}
       />

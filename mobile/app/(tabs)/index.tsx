@@ -107,7 +107,7 @@ export default function HomeScreen() {
   }
 
   return (
-    <View style={StyleSheet.absoluteFillObject}>
+    <View style={StyleSheet.absoluteFill}>
       <Stack.Screen
         options={{
           title: "Scan",

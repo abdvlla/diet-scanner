@@ -32,12 +32,12 @@ const inner = rrect(
 
 export const Overlay = ({ toggleFlashMode, flashMode }: OverlayProps) => {
   return (
-    <View style={StyleSheet.absoluteFillObject} pointerEvents="box-none">
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Canvas
         style={
           Platform.OS === "android"
             ? { flex: 1 }
-            : StyleSheet.absoluteFillObject
+            : StyleSheet.absoluteFill
         }
         pointerEvents="none"
       >

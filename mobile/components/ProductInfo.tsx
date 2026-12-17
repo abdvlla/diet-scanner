@@ -14,6 +14,40 @@ interface ProductInfoProps {
   error: string | null;
 }
 
+const skeletonColors = ["#E5E3DC", "#EDEBE4", "#E5E3DC"];
+
+function NutrientRow({
+  label,
+  value,
+  unit,
+  isLoading,
+}: {
+  label: string;
+  value: number | null;
+  unit: string;
+  isLoading: boolean;
+}) {
+  return (
+    <View style={styles.nutrientRow}>
+      <Text style={styles.nutrientLabel}>{label}</Text>
+      {isLoading ? (
+        <Skeleton
+          colorMode="light"
+          colors={skeletonColors}
+          width={50}
+          height={15}
+          radius={4}
+        />
+      ) : (
+        <Text style={styles.nutrientValue}>
+          {Math.round(value!)}
+          {unit}
+        </Text>
+      )}
+    </View>
+  );
+}
+
 export default function ProductInfo({
   bottomSheetRef,
   data,
@@ -21,39 +55,6 @@ export default function ProductInfo({
   isLoading,
   error,
 }: ProductInfoProps) {
-  function NutrientRow({
-    label,
-    value,
-    unit,
-    isLoading,
-  }: {
-    label: string;
-    value: number | null;
-    unit: string;
-    isLoading: boolean;
-  }) {
-    return (
-      <View style={styles.nutrientRow}>
-        <Text style={styles.nutrientLabel}>{label}</Text>
-        {isLoading ? (
-          <Skeleton
-            colorMode="light"
-            colors={skeletonColors}
-            width={50}
-            height={15}
-            radius={4}
-          />
-        ) : (
-          <Text style={styles.nutrientValue}>
-            {Math.round(value!)}
-            {unit}
-          </Text>
-        )}
-      </View>
-    );
-  }
-
-  const skeletonColors = ["#E5E3DC", "#EDEBE4", "#E5E3DC"];
 
   function calculateByServingSize(
     nutrition: number,
