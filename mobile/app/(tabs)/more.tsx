@@ -1,6 +1,6 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { Href, useFocusEffect, useRouter } from "expo-router";
-import { setStatusBarStyle } from "expo-status-bar";
+import { StatusBar } from "expo-status-bar";
 import React, { useCallback } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
@@ -41,7 +41,7 @@ function ContentItem({
 const More = () => {
   useFocusEffect(
     useCallback(() => {
-      setStatusBarStyle("dark");
+      StatusBar.setStyle("dark");
     }, []),
   );
 

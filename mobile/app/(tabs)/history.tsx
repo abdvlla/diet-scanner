@@ -2,7 +2,7 @@ import ProductInfo from "@/components/ProductInfo";
 import { Product } from "@/types/product";
 import BottomSheet from "@gorhom/bottom-sheet";
 import { useFocusEffect, useRouter } from "expo-router";
-import { setStatusBarStyle } from "expo-status-bar";
+import { StatusBar } from "expo-status-bar";
 import { Skeleton } from "moti/skeleton";
 import React, { useCallback, useRef, useState } from "react";
 import {
@@ -56,7 +56,7 @@ export default function History() {
 
   useFocusEffect(
     useCallback(() => {
-      setStatusBarStyle("dark");
+      StatusBar.setStyle("dark");
     }, []),
   );
 
