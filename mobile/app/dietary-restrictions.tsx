@@ -1,5 +1,5 @@
 import { useFocusEffect } from "expo-router";
-import { setStatusBarStyle } from "expo-status-bar";
+import { StatusBar } from "expo-status-bar";
 import { useCallback, useState } from "react";
 import { ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 
@@ -19,7 +19,7 @@ export default function DietaryRestrictions() {
 
   useFocusEffect(
     useCallback(() => {
-      setStatusBarStyle("light");
+      StatusBar.setStyle("light");
     }, []),
   );
 

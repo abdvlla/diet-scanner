@@ -8,7 +8,7 @@ import {
   useCameraPermissions,
 } from "expo-camera";
 import { Stack, useFocusEffect } from "expo-router";
-import { setStatusBarStyle, StatusBar } from "expo-status-bar";
+import { StatusBar } from "expo-status-bar";
 import { useCallback, useRef, useState } from "react";
 import { Button, Platform, StyleSheet, Text, View } from "react-native";
 
@@ -24,7 +24,7 @@ export default function HomeScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      setStatusBarStyle("light");
+      StatusBar.setStyle("light");
     }, []),
   );
 
@@ -107,7 +107,7 @@ export default function HomeScreen() {
   }
 
   return (
-    <View style={StyleSheet.absoluteFillObject}>
+    <View style={StyleSheet.absoluteFill}>
       <Stack.Screen
         options={{
           title: "Scan",
