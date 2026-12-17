@@ -1,7 +1,5 @@
-import { Canvas, DiffRect, rect, rrect } from "@shopify/react-native-skia";
 import {
   Dimensions,
-  Platform,
   StyleSheet,
   TouchableOpacity,
   View,
@@ -17,32 +15,14 @@ type OverlayProps = {
 const { width, height } = Dimensions.get("window");
 
 const innerDimension = 300;
+const innerRadius = 50;
 
-const outer = rrect(rect(0, 0, width, height), 0, 0);
-const inner = rrect(
-  rect(
-    width / 2 - innerDimension / 2,
-    height / 2 - innerDimension / 2,
-    innerDimension,
-    innerDimension,
-  ),
-  50,
-  50,
-);
+const borderSize = Math.max(width, height);
 
 export const Overlay = ({ toggleFlashMode, flashMode }: OverlayProps) => {
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-      <Canvas
-        style={
-          Platform.OS === "android"
-            ? { flex: 1 }
-            : StyleSheet.absoluteFill
-        }
-        pointerEvents="none"
-      >
-        <DiffRect inner={inner} outer={outer} color="black" opacity={0.5} />
-      </Canvas>
+      <View style={styles.window} pointerEvents="none" />
 
       <TouchableOpacity style={styles.flashButton} onPress={toggleFlashMode}>
         <View style={styles.flashButtonRow}>
@@ -61,6 +41,16 @@ export const Overlay = ({ toggleFlashMode, flashMode }: OverlayProps) => {
 };
 
 const styles = StyleSheet.create({
+  window: {
+    position: "absolute",
+    left: width / 2 - innerDimension / 2 - borderSize,
+    top: height / 2 - innerDimension / 2 - borderSize,
+    width: innerDimension + borderSize * 2,
+    height: innerDimension + borderSize * 2,
+    borderWidth: borderSize,
+    borderRadius: innerRadius + borderSize,
+    borderColor: "rgba(0, 0, 0, 0.5)",
+  },
   flashButton: {
     position: "absolute",
     top: 60,

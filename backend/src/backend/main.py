@@ -19,6 +19,9 @@ class Product(SQLModel, table=True):
     serving_size: str = Field(default="unknown")
     serving_quantity: int = Field(default=100)
     additives_n: int = Field(default=0)
+    allergens: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    traces: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    ingredients_analysis: list[str] = Field(default_factory=list, sa_column=Column(JSON))
 
 def create_db_and_tables():
     SQLModel.metadata.create_all(engine)   
@@ -104,6 +107,9 @@ def parse_off_product(raw_json: dict) -> Product:
     serving_size = product_data.get("serving_size", "unknown")
     serving_quantity = product_data.get("serving_quantity", 100)
     additives_n = product_data.get("additives_n", 0)
+    allergens = product_data.get("allergens_tags", [])
+    traces = product_data.get("traces_tags", [])
+    ingredients_analysis = product_data.get("ingredients_analysis_tags", [])
 
     if product_type != "food":
         raise HTTPException(status_code=404, detail="Product is not a food")
@@ -118,11 +124,14 @@ def parse_off_product(raw_json: dict) -> Product:
         rating=rating,
         serving_size=serving_size,
         serving_quantity=serving_quantity,
-        additives_n=additives_n
+        additives_n=additives_n,
+        allergens=allergens,
+        traces=traces,
+        ingredients_analysis=ingredients_analysis
     )
 
 async def scan_barcode_from_api(barcode: str) -> Product:
-    url = f"https://world.openfoodfacts.net/api/v2/product/{barcode}?fields=product_name,ingredients_text,nutriments,product_type,serving_size,serving_quantity,additives_n"
+    url = f"https://world.openfoodfacts.net/api/v2/product/{barcode}?fields=product_name,ingredients_text,nutriments,product_type,serving_size,serving_quantity,additives_n,allergens_tags,traces_tags,ingredients_analysis_tags"
     
     async with httpx.AsyncClient() as client:
         response = await client.get(url, timeout=5.0)

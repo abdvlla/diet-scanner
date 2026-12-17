@@ -33,4 +33,7 @@ export interface Product {
   serving_quantity: number;
   serving_size: string;
   additives_n: number;
+  allergens: string[];
+  traces: string[];
+  ingredients_analysis: string[];
 }

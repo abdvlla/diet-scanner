@@ -1,5 +1,6 @@
 import { Overlay } from "@/components/Overlay";
 import ProductInfo from "@/components/ProductInfo";
+import { getRestrictions } from "@/restrictions";
 import { Product } from "@/types/product";
 import BottomSheet from "@gorhom/bottom-sheet";
 import {
@@ -18,6 +19,7 @@ export default function HomeScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [flashMode, setFlashMode] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [restrictions, setRestrictions] = useState<string[]>([]);
 
   const barcodeLock = useRef(false);
   const bottomSheetRef = useRef<BottomSheet>(null);
@@ -25,6 +27,7 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       StatusBar.setStyle("light");
+      getRestrictions().then(setRestrictions);
     }, []),
   );
 
@@ -132,6 +135,7 @@ export default function HomeScreen() {
         data={data}
         bottomSheetRef={bottomSheetRef}
         error={error}
+        restrictions={restrictions}
       />
     </View>
   );

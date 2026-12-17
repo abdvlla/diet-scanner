@@ -1,4 +1,5 @@
 import ProductInfo from "@/components/ProductInfo";
+import { getRestrictions } from "@/restrictions";
 import { Product } from "@/types/product";
 import BottomSheet from "@gorhom/bottom-sheet";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -52,11 +53,13 @@ export default function History() {
   const [isLoading, setLoading] = useState(true);
   const [isLoadingProduct, setLoadingProduct] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [restrictions, setRestrictions] = useState<string[]>([]);
   const bottomSheetRef = useRef<BottomSheet>(null);
 
   useFocusEffect(
     useCallback(() => {
       StatusBar.setStyle("dark");
+      getRestrictions().then(setRestrictions);
     }, []),
   );
 
@@ -200,6 +203,7 @@ export default function History() {
         data={product}
         bottomSheetRef={bottomSheetRef}
         error={error}
+        restrictions={restrictions}
       />
     </View>
   );

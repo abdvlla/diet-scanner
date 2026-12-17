@@ -1,3 +1,4 @@
+import { getWarnings } from "@/restrictions";
 import { Product } from "@/types/product";
 import { getScoreBackgroundColor, getScoreColor } from "@/utils";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -12,6 +13,7 @@ interface ProductInfoProps {
   handleSheetChanges: (index: number) => void;
   isLoading: boolean;
   error: string | null;
+  restrictions: string[];
 }
 
 const skeletonColors = ["#E5E3DC", "#EDEBE4", "#E5E3DC"];
@@ -54,7 +56,9 @@ export default function ProductInfo({
   handleSheetChanges,
   isLoading,
   error,
+  restrictions,
 }: ProductInfoProps) {
+  const warnings = data ? getWarnings(data, restrictions) : [];
 
   function calculateByServingSize(
     nutrition: number,
@@ -97,6 +101,26 @@ export default function ProductInfo({
                 {data!.name.charAt(0).toUpperCase() + data!.name.slice(1)}
               </Text>
             )}
+
+            {!isLoading &&
+              warnings.map((warning) => (
+                <View
+                  key={warning.message}
+                  style={[
+                    styles.warning,
+                    warning.isDanger
+                      ? styles.dangerWarning
+                      : styles.cautionWarning,
+                  ]}
+                >
+                  <Ionicons
+                    name="warning-outline"
+                    size={18}
+                    color={warning.isDanger ? "#C1473A" : "#D9A441"}
+                  />
+                  <Text style={styles.warningText}>{warning.message}</Text>
+                </View>
+              ))}
 
             <View
               style={[
@@ -342,6 +366,25 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     color: "#3A3A3A",
+  },
+  warning: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    padding: 12,
+    borderRadius: 10,
+    marginTop: 8,
+  },
+  dangerWarning: {
+    backgroundColor: "rgba(193, 71, 58, 0.12)",
+  },
+  cautionWarning: {
+    backgroundColor: "rgba(217, 164, 65, 0.12)",
+  },
+  warningText: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#141414",
   },
   errorContainer: {
     flex: 1,

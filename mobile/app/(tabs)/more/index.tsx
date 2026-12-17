@@ -52,13 +52,13 @@ const More = () => {
         icon="person"
         name="Account"
         description="View account or make changes"
-        route="/profile"
+        route="/more/profile"
       />
       <ContentItem
         icon="block"
         name="Dietary Restrictions"
         description="Add or change your dietary restrictions"
-        route="/dietary-restrictions"
+        route="/more/dietary-restrictions"
       />
     </View>
   );

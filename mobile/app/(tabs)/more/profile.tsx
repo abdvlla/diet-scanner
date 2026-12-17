@@ -11,7 +11,7 @@ const Profile = () => {
   );
 
   return (
-    <View>
+    <View style={styles.container}>
       <Text>Profile</Text>
     </View>
   );
@@ -19,4 +19,6 @@ const Profile = () => {
 
 export default Profile;
 
-const styles = StyleSheet.create({});
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: "#FAFAF7" },
+});
