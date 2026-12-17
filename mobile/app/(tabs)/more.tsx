@@ -85,13 +85,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 16,
     borderBottomWidth: 1,
-    borderBottomColor: "#E5E3DC", // subtle rule, not full 3-4px section divider
+    borderBottomColor: "#E5E3DC",
   },
   icon: {
     marginRight: 16,
   },
   textContainer: {
-    flex: 1, // pushes chevron to far right regardless of text length
+    flex: 1,
   },
   name: {
     fontSize: 17,
