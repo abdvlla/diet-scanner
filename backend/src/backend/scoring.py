@@ -1,174 +1,72 @@
-# in this file is the logic to calculate the score of a food out of 100. Subject to change / add 
+"""Scores a food out of 100 for how well it suits a diet.
+
+Every food starts at BASE_SCORE. Protein and fiber (relative to calories) and
+a low calorie density raise the score. A high calorie density, sugar,
+saturated fat and sodium lower it. All nutrients are per 100g, sodium in grams.
+"""
+
+BASE_SCORE = 50
+
 
 def calculate_score_of_food(nutrients: dict) -> dict:
+    calories = nutrients.get("calories")
+    protein = nutrients.get("protein")
 
-    calories = nutrients.get("calories", 0)
-    sugars = nutrients.get("sugars", 0)
-    satfat = nutrients.get("saturated_fat", 0)
-    sodium = nutrients.get("sodium", 0) * 1000
-    fiber = nutrients.get("fiber", 0)
-    protein = nutrients.get("protein", 0)
+    if calories is None or protein is None:
+        return {"score": None, "base": BASE_SCORE, "breakdown": None}
 
-    energy_points = energy_band(calories)
-    sugar_points = sugar_band(sugars)
-    satfat_points = satfat_band(satfat)
-    sodium_points = sodium_band(sodium)
-    
-    fiber_points = fiber_band(fiber)
-    protein_points = protein_band(protein)
-    
-    negative_total = energy_points + sugar_points + satfat_points + sodium_points
-    positive_total = fiber_points + protein_points
-    raw_score = negative_total - positive_total
-    final_score = 100 - ((raw_score - (-10)) / (40 - (-10))) * 100
-    final_score = max(0, min(100, final_score)) 
+    fiber = nutrients.get("fiber") or 0
+    sugars = nutrients.get("sugars") or 0
+    satfat = nutrients.get("saturated_fat") or 0
+    sodium = (nutrients.get("sodium") or 0) * 1000
 
-    return {
-        "score": final_score,
-        "breakdown": {
-            "energy_points": energy_points,
-            "sugar_points": sugar_points,
-            "satfat_points": satfat_points,
-            "sodium_points": sodium_points,
-            "fiber_points": fiber_points,
-            "protein_points": protein_points,
-        }
+    breakdown = {
+        "calories": round(calorie_points(calories)),
+        "protein": round(protein_points(protein, calories)),
+        "fiber": round(fiber_points(fiber, calories)),
+        "sugars": round(sugar_points(sugars, fiber, calories)),
+        "saturated_fat": round(scale(satfat, 2, 10, 0, -15)),
+        "sodium": round(scale(sodium, 300, 1500, 0, -15)),
     }
+    score = max(0, min(100, BASE_SCORE + sum(breakdown.values())))
 
-def energy_band(kcal: float) -> int:
-    if kcal < 80:
-        return 0
-    elif kcal < 160:
-        return 1
-    elif kcal < 240:
-        return 2
-    elif kcal < 320:
-        return 3
-    elif kcal < 400:
-        return 4
-    elif kcal < 480:
-        return 5
-    elif kcal < 560:
-        return 6
-    elif kcal < 640:
-        return 7
-    elif kcal < 720:
-        return 8
-    elif kcal < 800:
-        return 9
-    else:
-        return 10
+    return {"score": score, "base": BASE_SCORE, "breakdown": breakdown}
 
-def sugar_band(sugar: float) -> int:
-    if sugar < 4.5:
-        return 0
-    elif sugar < 9:
-        return 1
-    elif sugar < 13.5:
-        return 2
-    elif sugar < 18:
-        return 3
-    elif sugar < 22.5:
-        return 4
-    elif sugar < 27:
-        return 5
-    elif sugar < 31.5:
-        return 6
-    elif sugar < 36:
-        return 7
-    elif sugar < 40.5:
-        return 8
-    elif sugar < 45:
-        return 9
-    else:
-        return 10
 
-def satfat_band(satfat: float) -> int:
-    if satfat < 1:
-        return 0
-    elif satfat < 2:
-        return 1
-    elif satfat < 3:
-        return 2
-    elif satfat < 4:
-        return 3
-    elif satfat < 5:
-        return 4
-    elif satfat < 6:
-        return 5
-    elif satfat < 7:
-        return 6
-    elif satfat < 8:
-        return 7
-    elif satfat < 9:
-        return 8
-    elif satfat < 10:
-        return 9
-    else:
-        return 10
+def scale(
+    value: float, low: float, high: float, at_low: float, at_high: float
+) -> float:
+    """Map value from the range low-high onto at_low-at_high, stopping at the ends."""
+    position = max(0, min(1, (value - low) / (high - low)))
+    return at_low + position * (at_high - at_low)
 
-def sodium_band(sodium: float) -> int:
-    if sodium < 90:
-        return 0
-    elif sodium < 180:
-        return 1
-    elif sodium < 270:
-        return 2
-    elif sodium < 360:
-        return 3
-    elif sodium < 450:
-        return 4
-    elif sodium < 540:
-        return 5
-    elif sodium < 630:
-        return 6
-    elif sodium < 720:
-        return 7
-    elif sodium < 810:
-        return 8
-    elif sodium < 900:
-        return 9
-    else:
-        return 10
 
-def additives_band(additives: int) -> int:
-    if additives == 0:
-        return 0
-    elif additives == 1:
-        return 1
-    elif additives == 2:
-        return 2
-    elif additives == 3:
-        return 3
-    elif additives == 4:
-        return 4
-    else:
-        return 5    
+def calorie_points(calories: float) -> float:
+    """+15 at 0 kcal, 0 at 175 kcal, -30 at 450 kcal or more."""
+    if calories <= 175:
+        return scale(calories, 0, 175, 15, 0)
+    return scale(calories, 175, 450, 0, -30)
 
-def fiber_band(fiber: float) -> int:
-    if fiber < 0.9:
-        return 0
-    elif fiber < 1.9:
-        return 1
-    elif fiber < 2.8:
-        return 2
-    elif fiber < 3.7:
-        return 3
-    elif fiber < 4.7:
-        return 4
-    else:
-        return 5
 
-def protein_band(protein: float) -> int:
-    if protein < 1.6:
+def protein_points(protein: float, calories: float) -> float:
+    """Up to +45, based on how much of the food's calories come from protein."""
+    if calories <= 0:
         return 0
-    elif protein < 3.2:
-        return 1
-    elif protein < 4.8:
-        return 2
-    elif protein < 6.4:
-        return 3
-    elif protein < 8:
-        return 4
-    else:
-        return 5
+    calorie_share = protein * 4 / calories
+    return min(scale(calorie_share, 0.15, 0.5, 0, 45), protein * 5)
+
+
+def fiber_points(fiber: float, calories: float) -> float:
+    """Up to +25, reached at 5g of fiber per 100 kcal."""
+    if calories <= 0:
+        return 0
+    return min(scale(fiber / calories * 100, 0, 5, 0, 25), fiber * 8)
+
+
+def sugar_points(sugars: float, fiber: float, calories: float) -> float:
+    """Down to -30, based on how much of the food's calories come from sugar."""
+    if calories <= 0 or sugars <= 0:
+        return 0
+    penalty = scale(sugars * 4 / calories, 0.1, 1, 0, -30)
+    whole_food = scale(fiber / sugars, 0, 0.2, 0, 1) * scale(calories, 100, 200, 1, 0)
+    return penalty * (1 - whole_food)

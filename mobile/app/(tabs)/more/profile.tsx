@@ -20,5 +20,5 @@ const Profile = () => {
 export default Profile;
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FAFAF7" },
+  container: { flex: 1, backgroundColor: "#ffffff" },
 });

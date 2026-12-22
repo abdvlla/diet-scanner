@@ -1,16 +1,21 @@
-import { getWarnings } from "@/restrictions";
-import { Product } from "@/types/product";
-import { getScoreBackgroundColor, getScoreColor } from "@/utils";
+import ProductThumbnail from "@/components/ProductThumbnail";
+import { getWarnings, Warning } from "@/restrictions";
+import { Product, RatingBreakdown } from "@/types/product";
+import { getScoreColor, getScoreTextColor } from "@/utils";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import BottomSheet, { BottomSheetScrollView } from "@gorhom/bottom-sheet";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import BottomSheet, {
+  BottomSheetScrollView,
+  BottomSheetScrollViewMethods,
+} from "@gorhom/bottom-sheet";
 import { Skeleton } from "moti/skeleton";
-import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 interface ProductInfoProps {
   bottomSheetRef: React.RefObject<BottomSheet | null>;
   data: Product | null;
-  handleSheetChanges: (index: number) => void;
+  handleSheetChanges?: (index: number) => void;
   isLoading: boolean;
   error: string | null;
   restrictions: string[];
@@ -18,35 +23,275 @@ interface ProductInfoProps {
 
 const skeletonColors = ["#E5E3DC", "#EDEBE4", "#E5E3DC"];
 
-function NutrientRow({
-  label,
-  value,
-  unit,
-  isLoading,
+function getNutrientRows(product: Product) {
+  const { nutrients } = product;
+  // Nutrients are stored per 100g
+  const perServing = (value: number) =>
+    Math.round((value / 100) * (product.serving_quantity ?? 100));
+
+  return [
+    { label: "Calories", value: nutrients.calories === null ? "Unknown" : `${perServing(nutrients.calories)}` },
+    { label: "Protein", value: nutrients.protein === null ? "Unknown" : `${perServing(nutrients.protein)}g` },
+    {
+      label: "Carbohydrates",
+      value: `${perServing(nutrients.carbohydrates)}g`,
+    },
+    { label: "Fiber", value: `${perServing(nutrients.fiber)}g` },
+    { label: "Sugars", value: `${perServing(nutrients.sugars)}g` },
+    { label: "Saturated Fat", value: `${perServing(nutrients.saturated_fat)}g` },
+    { label: "Sodium", value: `${perServing(nutrients.sodium * 1000)}mg` },
+    { label: "Number of additives", value: `${product.additives_n}` },
+  ];
+}
+
+function getScoreRows(product: Product, breakdown: RatingBreakdown) {
+  const { nutrients } = product;
+  const format = (value: number | null) => Math.round((value ?? 0) * 10) / 10;
+
+  return [
+    {
+      label: "Calories",
+      amount: `${format(nutrients.calories)}`,
+      change: breakdown.calories,
+    },
+    {
+      label: "Protein",
+      amount: `${format(nutrients.protein)}g`,
+      change: breakdown.protein,
+    },
+    {
+      label: "Fiber",
+      amount: `${format(nutrients.fiber)}g`,
+      change: breakdown.fiber,
+    },
+    {
+      label: "Sugars",
+      amount: `${format(nutrients.sugars)}g`,
+      change: breakdown.sugars,
+    },
+    {
+      label: "Saturated Fat",
+      amount: `${format(nutrients.saturated_fat)}g`,
+      change: breakdown.saturated_fat,
+    },
+    {
+      label: "Sodium",
+      amount: `${Math.round(nutrients.sodium * 1000)}mg`,
+      change: breakdown.sodium,
+    },
+  ];
+}
+
+function formatChange(change: number): string {
+  if (change > 0) return `+${change}`;
+  if (change < 0) return `\u2212${-change}`;
+  return "0";
+}
+
+function getChangeColor(change: number): string {
+  if (change > 0) return "#3D7A5C";
+  if (change < 0) return "#C1473A";
+  return "#6B6B6B";
+}
+
+function ScoreBreakdown({
+  product,
+  breakdown,
 }: {
-  label: string;
-  value: number | null;
-  unit: string;
-  isLoading: boolean;
+  product: Product;
+  breakdown: RatingBreakdown;
 }) {
+  const { base, score } = product.rating;
+  const rows = getScoreRows(product, breakdown);
+  const total = rows.reduce((sum, row) => sum + row.change, base);
+
   return (
-    <View style={styles.nutrientRow}>
-      <Text style={styles.nutrientLabel}>{label}</Text>
-      {isLoading ? (
-        <Skeleton
-          colorMode="light"
-          colors={skeletonColors}
-          width={50}
-          height={15}
-          radius={4}
-        />
-      ) : (
+    <View style={styles.breakdown}>
+      <Text style={styles.breakdownIntro}>
+        Every food starts at {base}. It gains points for being low in calories
+        and for having a lot of protein and fiber for its calories. It loses
+        points for being high in calories, sugar, saturated fat or sodium.
+        Amounts are per 100g.
+      </Text>
+      <View style={styles.nutrientRow}>
+        <Text style={styles.nutrientLabel}>Starting score</Text>
+        <Text style={styles.nutrientValue}>{base}</Text>
+      </View>
+      {rows.map((row) => (
+        <View
+          key={row.label}
+          style={[styles.nutrientRow, styles.nutrientDivider]}
+        >
+          <Text style={styles.nutrientLabel}>
+            {row.label} <Text style={styles.breakdownAmount}>{row.amount}</Text>
+          </Text>
+          <Text
+            style={[styles.nutrientValue, { color: getChangeColor(row.change) }]}
+          >
+            {formatChange(row.change)}
+          </Text>
+        </View>
+      ))}
+      <View style={[styles.nutrientRow, styles.breakdownTotal]}>
         <Text style={styles.nutrientValue}>
-          {Math.round(value!)}
-          {unit}
+          Diet score
+          {total !== score && (
+            <Text style={styles.breakdownAmount}>
+              {total > 100 ? "  Highest is 100" : "  Lowest is 0"}
+            </Text>
+          )}
         </Text>
-      )}
+        <Text style={styles.nutrientValue}>{score}</Text>
+      </View>
     </View>
+  );
+}
+
+function WarningRow({ warning }: { warning: Warning }) {
+  const color = warning.isDanger ? "#C1473A" : "#D9A441";
+
+  return (
+    <View style={[styles.card, styles.warning, { borderColor: color }]}>
+      <View style={[styles.iconBadge, { backgroundColor: color }]}>
+        <MaterialCommunityIcons
+          name={warning.isDanger ? "close-thick" : "alert"}
+          size={22}
+          color={warning.isDanger ? "white" : "#141414"}
+        />
+      </View>
+      <Text style={styles.warningText}>{warning.message}</Text>
+    </View>
+  );
+}
+
+function ProductSkeleton() {
+  return (
+    <View style={styles.skeleton}>
+      <Skeleton
+        colorMode="light"
+        colors={skeletonColors}
+        width={200}
+        height={28}
+        radius={4}
+      />
+      <Skeleton
+        colorMode="light"
+        colors={skeletonColors}
+        width={"100%"}
+        height={96}
+        radius={14}
+      />
+      <Skeleton
+        colorMode="light"
+        colors={skeletonColors}
+        width={"100%"}
+        height={340}
+        radius={14}
+      />
+    </View>
+  );
+}
+
+function ProductDetails({
+  product,
+  restrictions,
+}: {
+  product: Product;
+  restrictions: string[];
+}) {
+  const [showBreakdown, setShowBreakdown] = useState(false);
+  const warnings = getWarnings(product, restrictions);
+  const { score, breakdown } = product.rating;
+  const serving =
+    product.serving_size !== "unknown" ? product.serving_size : "100g";
+
+  return (
+    <>
+      <View style={styles.header}>
+        <ProductThumbnail uri={product.image_url} size={64} />
+        <Text style={styles.nameText}>
+          {product.name.charAt(0).toUpperCase() + product.name.slice(1)}
+        </Text>
+      </View>
+
+      <View style={styles.card}>
+        <TouchableOpacity
+          style={styles.scoreCard}
+          activeOpacity={0.6}
+          disabled={!breakdown}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showBreakdown }}
+          onPress={() => setShowBreakdown(!showBreakdown)}
+        >
+          <View
+            style={[
+              styles.scoreBadge,
+              { backgroundColor: getScoreColor(score) },
+            ]}
+          >
+            <Text
+              style={[styles.scoreNumber, { color: getScoreTextColor(score) }]}
+            >
+              {score === null ? "?" : Math.round(score)}
+            </Text>
+          </View>
+          <View style={styles.scoreTextContainer}>
+            <Text style={styles.scoreLabel}>Diet score</Text>
+            <Text style={styles.scoreDescription}>
+              {!breakdown
+                ? "Not enough data to score this product"
+                : showBreakdown
+                  ? "Hide the math"
+                  : "Out of 100. See the math"}
+            </Text>
+          </View>
+          {breakdown && (
+            <MaterialCommunityIcons
+              name={showBreakdown ? "chevron-up" : "chevron-down"}
+              size={24}
+              color="#6B6B6B"
+            />
+          )}
+        </TouchableOpacity>
+        {showBreakdown && breakdown && (
+          <ScoreBreakdown product={product} breakdown={breakdown} />
+        )}
+      </View>
+
+      {warnings.length > 0 && (
+        <>
+          <Text style={styles.sectionLabel}>YOUR RESTRICTIONS</Text>
+          <View style={styles.warnings}>
+            {warnings.map((warning) => (
+              <WarningRow key={warning.message} warning={warning} />
+            ))}
+          </View>
+        </>
+      )}
+
+      <Text style={styles.sectionLabel}>NUTRITION</Text>
+      <Text style={styles.servingText}>Per {serving}</Text>
+      <View style={[styles.card, styles.nutrients]}>
+        {getNutrientRows(product).map((row, index) => (
+          <View
+            key={row.label}
+            style={[styles.nutrientRow, index > 0 && styles.nutrientDivider]}
+          >
+            <Text style={styles.nutrientLabel}>{row.label}</Text>
+            <Text style={styles.nutrientValue}>{row.value}</Text>
+          </View>
+        ))}
+      </View>
+
+      <Text style={styles.sectionLabel}>INGREDIENTS</Text>
+      <View style={styles.ingredients}>
+        <Text style={styles.ingredientsText}>
+          {product.ingredients.length > 0
+            ? product.ingredients.join(", ")
+            : "No ingredient data available"}
+        </Text>
+      </View>
+    </>
   );
 }
 
@@ -58,17 +303,12 @@ export default function ProductInfo({
   error,
   restrictions,
 }: ProductInfoProps) {
-  const warnings = data ? getWarnings(data, restrictions) : [];
+  const scrollRef = useRef<BottomSheetScrollViewMethods>(null);
 
-  function calculateByServingSize(
-    nutrition: number,
-    serving_quantity?: number,
-  ) {
-    if (serving_quantity !== undefined && serving_quantity !== null) {
-      return (nutrition / 100) * serving_quantity;
-    }
-    return nutrition;
-  }
+  // Start each product at the top, not where the last one was scrolled to
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [data]);
 
   return (
     <BottomSheet
@@ -78,220 +318,28 @@ export default function ProductInfo({
       enableDynamicSizing={false}
       onChange={handleSheetChanges}
       enablePanDownToClose
+      handleIndicatorStyle={styles.handle}
     >
-      <BottomSheetScrollView style={styles.contentContainer}>
+      <BottomSheetScrollView
+        ref={scrollRef}
+        contentContainerStyle={styles.content}
+      >
         {error && (
           <View style={styles.errorContainer}>
             <Ionicons name="alert-circle-outline" size={40} color="#C1473A" />
             <Text style={styles.errorText}>{error}</Text>
           </View>
         )}
-        {(isLoading || data) && (
-          <>
-            {isLoading ? (
-              <Skeleton
-                colorMode="light"
-                colors={skeletonColors}
-                width={180}
-                height={22}
-                radius={4}
-              />
-            ) : (
-              <Text style={styles.nameText}>
-                {data!.name.charAt(0).toUpperCase() + data!.name.slice(1)}
-              </Text>
-            )}
-
-            {!isLoading &&
-              warnings.map((warning) => (
-                <View
-                  key={warning.message}
-                  style={[
-                    styles.warning,
-                    warning.isDanger
-                      ? styles.dangerWarning
-                      : styles.cautionWarning,
-                  ]}
-                >
-                  <Ionicons
-                    name="warning-outline"
-                    size={18}
-                    color={warning.isDanger ? "#C1473A" : "#D9A441"}
-                  />
-                  <Text style={styles.warningText}>{warning.message}</Text>
-                </View>
-              ))}
-
-            <View
-              style={[
-                styles.scoreBlock,
-                !isLoading &&
-                  data && {
-                    backgroundColor: getScoreBackgroundColor(data.rating.score),
-                  },
-              ]}
-            >
-              {isLoading ? (
-                <View style={{ marginBottom: 8 }}>
-                  <Skeleton
-                    colorMode="light"
-                    colors={skeletonColors}
-                    width={100}
-                    height={64}
-                    radius={8}
-                  />
-                </View>
-              ) : (
-                <Text
-                  style={[
-                    styles.scoreNumber,
-                    { color: getScoreColor(data!.rating.score) },
-                  ]}
-                >
-                  {Math.round(data!.rating.score)}
-                </Text>
-              )}
-              <Text style={styles.scoreLabel}>DIET SCORE</Text>
-            </View>
-
-            <Text style={{ marginBottom: -10 }}>
-              Per{" "}
-              {isLoading
-                ? "..."
-                : data!.serving_size !== "unknown"
-                  ? data!.serving_size
-                  : "100g"}
-            </Text>
-            <View style={styles.thickRule} />
-
-            <View style={styles.nutrientsSection}>
-              <NutrientRow
-                label="Calories"
-                value={
-                  isLoading
-                    ? null
-                    : calculateByServingSize(
-                        data!.nutrients.calories,
-                        data!.serving_quantity,
-                      )
-                }
-                unit=""
-                isLoading={isLoading}
-              />
-              <NutrientRow
-                label="Protein"
-                value={
-                  isLoading
-                    ? null
-                    : calculateByServingSize(
-                        data!.nutrients.protein,
-                        data!.serving_quantity,
-                      )
-                }
-                unit="g"
-                isLoading={isLoading}
-              />
-              <NutrientRow
-                label="Carbohydrates"
-                value={
-                  isLoading
-                    ? null
-                    : calculateByServingSize(
-                        data!.nutrients.carbohydrates,
-                        data!.serving_quantity,
-                      )
-                }
-                unit="g"
-                isLoading={isLoading}
-              />
-              <NutrientRow
-                label="Fiber"
-                value={
-                  isLoading
-                    ? null
-                    : calculateByServingSize(
-                        data!.nutrients.fiber,
-                        data!.serving_quantity,
-                      )
-                }
-                unit="g"
-                isLoading={isLoading}
-              />
-              <NutrientRow
-                label="Sugars"
-                value={
-                  isLoading
-                    ? null
-                    : calculateByServingSize(
-                        data!.nutrients.sugars,
-                        data!.serving_quantity,
-                      )
-                }
-                unit="g"
-                isLoading={isLoading}
-              />
-              <NutrientRow
-                label="Saturated Fat"
-                value={
-                  isLoading
-                    ? null
-                    : calculateByServingSize(
-                        data!.nutrients.saturated_fat,
-                        data!.serving_quantity,
-                      )
-                }
-                unit="g"
-                isLoading={isLoading}
-              />
-              <NutrientRow
-                label="Sodium"
-                value={
-                  isLoading
-                    ? null
-                    : calculateByServingSize(
-                        data!.nutrients.sodium * 1000,
-                        data!.serving_quantity,
-                      )
-                }
-                unit="mg"
-                isLoading={isLoading}
-              />
-              <NutrientRow
-                label="Number of additives"
-                value={
-                  isLoading
-                    ? null
-                    : calculateByServingSize(
-                        data!.additives_n,
-                        data!.serving_quantity,
-                      )
-                }
-                unit=""
-                isLoading={isLoading}
-              />
-            </View>
-
-            <View style={styles.thickRule} />
-
-            <View>
-              <Text style={styles.sectionLabel}>INGREDIENTS</Text>
-              {isLoading ? (
-                <Skeleton
-                  colorMode="light"
-                  colors={skeletonColors}
-                  width={"100%"}
-                  height={40}
-                  radius={4}
-                />
-              ) : (
-                <Text style={styles.ingredientsText}>
-                  {data!.ingredients.length > 0
-                    ? data!.ingredients.join(", ")
-                    : "No ingredient data available"}
-                </Text>
-              )}
-            </View>
-          </>
+        {isLoading ? (
+          <ProductSkeleton />
+        ) : (
+          data && (
+            <ProductDetails
+              key={data.barcode}
+              product={data}
+              restrictions={restrictions}
+            />
+          )
         )}
       </BottomSheetScrollView>
     </BottomSheet>
@@ -299,97 +347,104 @@ export default function ProductInfo({
 }
 
 const styles = StyleSheet.create({
-  contentContainer: {
-    flex: 1,
-    paddingHorizontal: 24,
-    paddingTop: 8,
-    backgroundColor: "white",
+  content: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 60 },
+  handle: { width: 40, backgroundColor: "#E5E3DC" },
+  skeleton: { gap: 16 },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    marginBottom: 16,
   },
   nameText: {
-    fontSize: 22,
-    fontWeight: "700",
+    flex: 1,
+    fontSize: 26,
+    fontWeight: "bold",
     color: "#141414",
-    marginBottom: 4,
   },
-  scoreBlock: {
-    alignItems: "center",
-    marginTop: 8,
-    marginBottom: 16,
-    paddingVertical: 20,
-    paddingHorizontal: 24,
-    borderRadius: 16,
+  card: {
+    backgroundColor: "white",
+    borderWidth: 1.5,
+    borderColor: "#E5E3DC",
+    borderRadius: 14,
   },
-  scoreNumber: {
-    fontSize: 64,
-    fontWeight: "800",
-    lineHeight: 68,
-  },
-  scoreLabel: {
-    fontSize: 13,
-    fontWeight: "600",
-    letterSpacing: 1.5,
-    color: "#141414",
-    marginTop: -4,
-  },
-  thickRule: {
-    height: 3,
-    backgroundColor: "#141414",
-    marginVertical: 16,
-  },
-  nutrientsSection: {
-    gap: 10,
-  },
-  nutrientRow: {
+  scoreCard: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    borderBottomWidth: 1,
-    borderBottomColor: "#E5E3DC",
-    paddingBottom: 8,
+    alignItems: "center",
+    gap: 16,
+    padding: 14,
   },
-  nutrientLabel: {
-    fontSize: 15,
-    color: "#141414",
+  scoreBadge: {
+    width: 68,
+    height: 68,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  nutrientValue: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: "#141414",
+  scoreNumber: { fontSize: 32, fontWeight: "800" },
+  scoreTextContainer: { flex: 1 },
+  scoreLabel: { fontSize: 18, fontWeight: "600", color: "#141414" },
+  scoreDescription: { fontSize: 13, color: "#6B6B6B", marginTop: 2 },
+  breakdown: { paddingHorizontal: 14, paddingBottom: 4 },
+  breakdownIntro: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: "#6B6B6B",
+    marginBottom: 6,
   },
+  breakdownAmount: { fontSize: 13, color: "#6B6B6B" },
+  breakdownTotal: { borderTopWidth: 1.5, borderTopColor: "#141414" },
   sectionLabel: {
     fontSize: 13,
     fontWeight: "600",
     letterSpacing: 1.5,
     color: "#141414",
+    marginTop: 28,
     marginBottom: 8,
   },
-  ingredientsText: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: "#3A3A3A",
-  },
+  warnings: { gap: 10 },
   warning: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    padding: 12,
+    gap: 14,
+    padding: 14,
+  },
+  iconBadge: {
+    width: 40,
+    height: 40,
     borderRadius: 10,
-    marginTop: 8,
-  },
-  dangerWarning: {
-    backgroundColor: "rgba(193, 71, 58, 0.12)",
-  },
-  cautionWarning: {
-    backgroundColor: "rgba(217, 164, 65, 0.12)",
+    alignItems: "center",
+    justifyContent: "center",
   },
   warningText: {
-    fontSize: 15,
+    flex: 1,
+    fontSize: 16,
     fontWeight: "600",
     color: "#141414",
   },
+  servingText: {
+    fontSize: 13,
+    color: "#6B6B6B",
+    marginTop: -4,
+    marginBottom: 10,
+  },
+  nutrients: { paddingHorizontal: 14 },
+  nutrientRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingVertical: 12,
+  },
+  nutrientDivider: { borderTopWidth: 1, borderTopColor: "#E5E3DC" },
+  nutrientLabel: { fontSize: 15, color: "#141414" },
+  nutrientValue: { fontSize: 15, fontWeight: "700", color: "#141414" },
+  ingredients: {
+    padding: 14,
+    backgroundColor: "#F1EFE9",
+    borderRadius: 14,
+  },
+  ingredientsText: { fontSize: 14, lineHeight: 21, color: "#3A3A3A" },
   errorContainer: {
-    flex: 1,
     alignItems: "center",
-    justifyContent: "center",
     paddingTop: 200,
     paddingHorizontal: 32,
     gap: 12,
