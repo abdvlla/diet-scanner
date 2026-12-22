@@ -1,6 +1,8 @@
+import { fetchProduct } from "@/api";
 import { Overlay } from "@/components/Overlay";
 import ProductInfo from "@/components/ProductInfo";
 import { getRestrictions } from "@/restrictions";
+import { addToHistory } from "@/scanHistory";
 import { Product } from "@/types/product";
 import BottomSheet from "@gorhom/bottom-sheet";
 import {
@@ -8,7 +10,7 @@ import {
   CameraView,
   useCameraPermissions,
 } from "expo-camera";
-import { Stack, useFocusEffect } from "expo-router";
+import { Stack, useFocusEffect, useIsFocused, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useRef, useState } from "react";
 import { Button, Platform, StyleSheet, Text, View } from "react-native";
@@ -23,6 +25,9 @@ export default function HomeScreen() {
 
   const barcodeLock = useRef(false);
   const bottomSheetRef = useRef<BottomSheet>(null);
+  const router = useRouter();
+  // The camera stays on under other screens, so ignore barcodes it sees there
+  const isFocused = useIsFocused();
 
   useFocusEffect(
     useCallback(() => {
@@ -73,37 +78,12 @@ export default function HomeScreen() {
 
     bottomSheetRef.current?.expand();
 
-    console.log("Scanned:", result.data);
-    const barcode = result.data;
-
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
-
     try {
-      const response = await fetch(
-        `${process.env.EXPO_PUBLIC_API_URL}/products/${barcode}`,
-        { signal: controller.signal },
-      );
-      clearTimeout(timeoutId);
-
-      if (!response.ok) {
-        const errorResponse = await response.json();
-        setError(errorResponse.detail);
-        console.log(errorResponse.detail);
-        throw new Error(errorResponse.detail);
-      }
-
-      const product_data = await response.json();
-      setData(product_data);
-      bottomSheetRef.current?.expand();
-      console.log(product_data);
+      const product = await fetchProduct(result.data);
+      setData(product);
+      if (product.rating.score !== null) addToHistory(product.barcode);
     } catch (err: unknown) {
-      clearTimeout(timeoutId);
-      if (err instanceof Error && err.name === "AbortError") {
-        setError("Request timed out. Check your connection and try again.");
-      } else if (err instanceof Error) {
-        setError(err.message);
-      }
+      setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
       setIsLoading(false);
     }
@@ -124,11 +104,17 @@ export default function HomeScreen() {
         barcodeScannerSettings={{
           barcodeTypes: ["ean13", "ean8", "upc_a", "upc_e"],
         }}
-        onBarcodeScanned={handleBarcodeScanned}
+        onBarcodeScanned={isFocused ? handleBarcodeScanned : undefined}
         enableTorch={flashMode}
-        // zoom={0.1}
       />
-      <Overlay toggleFlashMode={toggleFlashMode} flashMode={flashMode} />
+      <Overlay
+        toggleFlashMode={toggleFlashMode}
+        flashMode={flashMode}
+        onSearchPress={() => {
+          setFlashMode(false);
+          router.push("/search");
+        }}
+      />
       <ProductInfo
         isLoading={isLoading}
         handleSheetChanges={handleSheetChanges}

@@ -144,7 +144,7 @@ export default function DietaryRestrictions() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FAFAF7" },
+  container: { flex: 1, backgroundColor: "#ffffff" },
   content: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 60 },
   header: {
     fontSize: 30,
